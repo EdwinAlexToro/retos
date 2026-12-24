@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Retos de acordes</title>
+<meta name="claude:search" content="Generador de retos de guitarra en español. Sortea tonalidad, progresión, disposición, grupo de cuerdas e inversión inicial en tres niveles, sin diagramas.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* una columna: nivel, reto, ajustes */
+:root{--bg:#eef1f0;--card:#fff;--ink:#14231f;--mute:#57675f;--line:#cfd8d4;--acc:#0f6b5c;--on:#fff;--brass:#8a5a08}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1715;--card:#17221f;--ink:#e8efec;--mute:#9aaba4;--line:#2b3b36;--acc:#5cc7b2;--on:#08201b;--brass:#e3b155;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1715;--card:#17221f;--ink:#e8efec;--mute:#9aaba4;--line:#2b3b36;--acc:#5cc7b2;--on:#08201b;--brass:#e3b155;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:14px}
+h1{font:700 30px/1 "Barlow Condensed",sans-serif;margin:0}
+button{font:inherit;color:inherit;cursor:pointer;background:transparent;border:1px solid var(--line);border-radius:8px}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.levels button{padding:8px 4px;font-weight:600}
+[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.head{display:flex;justify-content:space-between;gap:8px;color:var(--mute);font-size:13px}
+.chords{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--line);border-block:1px solid var(--line);margin:12px 0}
+.chords div{background:var(--card);padding:12px 4px;text-align:center;min-width:0}
+.chords div:last-child:nth-child(odd){grid-column:1/-1}
+.chords b{display:block;font:700 34px/1.1 "Barlow Condensed",sans-serif}
+.chords small{color:var(--mute)}
+.chords em{display:block;font-style:normal;font-size:12px;color:var(--brass)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
+.row span{color:var(--mute);font-size:13px}
+.row strong{margin-left:auto;text-align:right}
+.lock{font-size:12px;padding:3px 8px;min-width:64px}
+.go{width:100%;background:var(--acc);border-color:var(--acc);color:var(--on);font:700 22px "Barlow Condensed",sans-serif;padding:12px;margin-top:14px}
+#msg{color:var(--brass);font-size:13px;margin:8px 0 0}
+summary{cursor:pointer;font-weight:600}
+h2{font-size:13px;font-weight:500;color:var(--mute);margin:14px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{padding:4px 10px;font-size:13px}
+</style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f6b5c">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>body{margin:0;padding-block:env(safe-area-inset-top,0px) env(safe-area-inset-bottom,0px)}</style>
+</head>
+<body>
+<main>
+  <h1>Retos de acordes</h1>
+  <div class="levels" id="levels" role="group" aria-label="Nivel"></div>
+  <section class="card" aria-live="polite">
+    <div class="head"><span id="key"></span><span id="count"></span></div>
+    <div class="chords" id="chords"></div>
+    <div id="rows"></div>
+    <button class="go" id="go">Nuevo reto</button>
+    <p id="msg"></p>
+  </section>
+  <details class="card">
+    <summary>Qué puede salir en este nivel</summary>
+    <div id="opts"></div>
+  </details>
+</main>
+<script>
+const G={t:['6-5-4','5-4-3','4-3-2','3-2-1'],q:['6-5-4-3','5-4-3-2','4-3-2-1'],d3:['6-4-3-2','5-3-2-1']};
+const DISP={cerrada:'Cerrada',drop2:'Drop 2',drop3:'Drop 3'};
+const MAJ=['C','G','D','A','E','B','F#','F','Bb','Eb','Ab','Db'], MIN=['A','E','B','F#','C#','D','G','C','F'];
+const PROGS={'I-IV-V':[1,4,5],'I-V-vi-IV':[1,5,6,4],'I-vi-IV-V':[1,6,4,5],'ii-V-I':[2,5,1],'I-vi-ii-V':[1,6,2,5],'iii-vi-ii-V':[3,6,2,5],'IV-V-iii-vi':[4,5,3,6],'ii-V-i menor':[2,5,1]};
+const LEVELS={
+ 1:{name:'Básico',type:['Tríadas'],disp:['cerrada'],t:['4-3-2','3-2-1'],q:G.q,d3:G.d3,keys:['C','G','D','A','F'],progs:['I-IV-V','I-V-vi-IV','I-vi-IV-V'],ext:['No']},
+ 2:{name:'Intermedio',type:['Tétradas'],disp:['drop2'],t:G.t,q:['5-4-3-2','4-3-2-1'],d3:G.d3,keys:['C','G','D','A','E','F','Bb','Eb'],progs:['I-vi-IV-V','ii-V-I','I-vi-ii-V'],ext:['No']},
+ 3:{name:'Avanzado',type:['Tétradas'],disp:['drop2','drop3'],t:G.t,q:G.q,d3:G.d3,keys:MAJ,progs:['ii-V-I','I-vi-ii-V','iii-vi-ii-V','IV-V-iii-vi','ii-V-i menor'],ext:['Sí']}
+};
+const $=id=>document.getElementById(id);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const pretty=s=>s.replace(/#/g,'♯').replace(/b(?=$|[^a-z])/g,'♭');
+let level=1,cfg=JSON.parse(JSON.stringify(LEVELS)),locks={},cur=null,n=0;
+try{const s=JSON.parse(localStorage.getItem('retos'));if(s&&s.cfg){cfg=s.cfg;level=s.level}}catch(e){}
+const save=()=>{try{localStorage.setItem('retos',JSON.stringify({cfg,level}))}catch(e){}};
+
+function note(tonic,degree,semi){
+ const L='CDEFGAB',PC=[0,2,4,5,7,9,11];
+ const i=L.indexOf(tonic[0]),pc=PC[i]+(tonic[1]==='#'?1:tonic[1]==='b'?-1:0);
+ const j=(i+degree-1)%7;
+ const d=((pc+semi-PC[j])%12+18)%12-6;
+ return L[j]+(d>0?'♯'.repeat(d):'♭'.repeat(-d));
+}
+const keysFor=(p,c)=>p.endsWith('menor')?MIN:c.keys;
+function chordsFor(prog,tonic,type,withExt){
+ const minor=prog.endsWith('menor');
+ const list=PROGS[prog].map(d=>{
+  const semi=(minor?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11])[d-1];
+  let q;
+  if(minor) q=d===2?(type==='Tríadas'?'dim':'m7♭5'):d===5?(type==='Tríadas'?'':'7'):(type==='Tríadas'?'m':'m7');
+  else q=(type==='Tríadas'?['','m','m','','','m','dim']:['maj7','m7','m7','maj7','7','m7','m7♭5'])[d-1];
+  let rom=['I','II','III','IV','V','VI','VII'][d-1];
+  if(/^(m|dim)/.test(q)&&!q.startsWith('maj')) rom=rom.toLowerCase();
+  return {d,root:note(tonic,d,semi),q,rom,ext:''};
+ });
+ if(withExt&&type==='Tétradas'){
+  const opts=c=>{
+   const nine=['9','9 en lugar de la 1'],thirteen=['13','13 en lugar de la 5'],sus=['7sus4','4 en lugar de la 3'];
+   if(c.q==='maj7') return [['maj9',nine[1]],['maj7(13)',thirteen[1]],c.d===4?['maj7(♯11)','♯11 en lugar de la 5']:['6','6 en lugar de la 7']];
+   if(c.q==='7') return minor?[sus]:[nine,thirteen,sus];
+   if(c.q==='m7'&&!minor){const e=['m11','11 en lugar de la 5'];return c.d===3?[e]:[['m9',nine[1]],e]}
+   return [];
+  };
+  const able=list.filter(c=>opts(c).length);
+  if(able.length){const c=pick(able),[q,t]=pick(opts(c));c.q=q;c.ext=t}
+ }
+ return list;
+}
+function generate(){
+ const c=cfg[level];let note_='';
+ const combos=[];
+ c.type.forEach(type=>{
+  if(type==='Tríadas') c.t.forEach(g=>combos.push({type,disp:'cerrada',g}));
+  else c.disp.forEach(disp=>(disp==='drop3'?c.d3:c.q).forEach(g=>combos.push({type,disp,g})));
+ });
+ const progs=[];
+ c.progs.forEach(p=>keysFor(p,c).forEach(k=>progs.push({p,k})));
+ if(!combos.length||!progs.length){$('msg').textContent='Activa al menos una opción de cada grupo en los ajustes.';return}
+ let a=combos.filter(x=>(!locks.disp||x.disp+x.type===locks.disp)&&(!locks.g||x.g===locks.g));
+ let b=progs.filter(x=>(!locks.prog||x.p===locks.prog)&&(!locks.key||x.k===locks.key));
+ if(!a.length){a=combos;delete locks.disp;delete locks.g;note_='Solté un candado que ya no era compatible.'}
+ if(!b.length){b=progs;delete locks.prog;delete locks.key;note_='Solté un candado que ya no era compatible.'}
+ const disp=pick([...new Set(a.map(x=>x.disp+x.type))]);
+ const combo=pick(a.filter(x=>x.disp+x.type===disp));
+ const prog=pick([...new Set(b.map(x=>x.p))]);
+ const key=pick(b.filter(x=>x.p===prog)).k;
+ const invs=combo.type==='Tríadas'?['Fundamental','1ª inversión','2ª inversión']:['Fundamental','1ª inversión','2ª inversión','3ª inversión'];
+ const inv=locks.inv&&invs.includes(locks.inv)?locks.inv:pick(invs);
+ cur={...combo,prog,key,inv,chords:chordsFor(prog,key,combo.type,c.ext.includes('Sí'))};
+ n++;show(note_);
+}
+function show(msg){
+ const minor=cur.prog.endsWith('menor');
+ $('key').textContent=pretty(cur.key)+(minor?' menor':' mayor');
+ $('count').textContent='Reto '+n;
+ $('chords').innerHTML=cur.chords.map(c=>`<div><b>${c.root}${c.q}</b><small>${c.rom}</small>${c.ext?`<em>${c.ext}</em>`:''}</div>`).join('');
+ const rows=[['key','Tonalidad',pretty(cur.key),cur.key],['prog','Progresión',cur.prog,cur.prog],['disp','Disposición',cur.type+', '+DISP[cur.disp].toLowerCase(),cur.disp+cur.type],['g','Cuerdas',cur.g,cur.g],['inv','Primer acorde',cur.inv,cur.inv]];
+ $('rows').innerHTML=rows.map(([k,l,v])=>`<div class="row"><span>${l}</span><strong>${v}</strong><button class="lock" data-k="${k}" aria-label="Fijar ${l}" aria-pressed="${!!locks[k]}">${locks[k]?'Fijo':'Fijar'}</button></div>`).join('');
+ $('rows').querySelectorAll('.lock').forEach(btn=>btn.onclick=()=>{
+  const k=btn.dataset.k,val=rows.find(r=>r[0]===k)[3];
+  if(locks[k]) delete locks[k]; else locks[k]=val;
+  btn.setAttribute('aria-pressed',!!locks[k]);btn.textContent=locks[k]?'Fijo':'Fijar';
+ });
+ $('msg').textContent=msg||'';
+}
+function options(){
+ const c=cfg[level];
+ const groups=[['type','Tipo',['Tríadas','Tétradas']]];
+ if(c.type.includes('Tríadas')) groups.push(['t','Cuerdas para tríadas',G.t]);
+ if(c.type.includes('Tétradas')){
+  groups.push(['disp','Disposición de tétradas',Object.keys(DISP)]);
+  if(c.disp.some(d=>d!=='drop3')) groups.push(['q','Cuerdas para drop 2 y cerrada',G.q]);
+  if(c.disp.includes('drop3')) groups.push(['d3','Cuerdas para drop 3',G.d3]);
+  groups.push(['ext','Extensiones',['No','Sí']]);
+ }
+ groups.push(['progs','Progresiones',Object.keys(PROGS)],['keys','Tonalidades mayores',MAJ]);
+ $('opts').innerHTML=groups.map(([k,l,vals])=>`<h2>${l}</h2><div class="chips">${vals.map(v=>`<button data-k="${k}" data-v="${v}" aria-pressed="${c[k].includes(v)}">${DISP[v]||(k==='keys'?pretty(v):v)}</button>`).join('')}</div>`).join('');
+ $('opts').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  const k=b.dataset.k,v=b.dataset.v;
+  if(k==='ext') c.ext=[v];
+  else c[k]=c[k].includes(v)?c[k].filter(x=>x!==v):[...c[k],v];
+  save();options();
+ });
+}
+function levels(){
+ $('levels').innerHTML=[1,2,3].map(i=>`<button data-l="${i}" aria-pressed="${i===level}">${LEVELS[i].name}</button>`).join('');
+ $('levels').querySelectorAll('button').forEach(b=>b.onclick=()=>{level=+b.dataset.l;locks={};save();levels();options();generate()});
+}
+$('go').onclick=generate;
+levels();options();generate();
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>
